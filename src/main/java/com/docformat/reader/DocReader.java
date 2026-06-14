@@ -4,6 +4,7 @@ import com.docformat.model.DocumentInfo;
 import com.docformat.model.ParagraphInfo;
 import com.docformat.model.ParagraphInfo.Alignment;
 import org.apache.poi.hwpf.HWPFDocument;
+import org.apache.poi.hwpf.model.StyleSheet;
 import org.apache.poi.hwpf.usermodel.CharacterRun;
 import org.apache.poi.hwpf.usermodel.Paragraph;
 import org.apache.poi.hwpf.usermodel.Range;
@@ -26,10 +27,33 @@ public class DocReader implements DocumentReader {
             Range range = document.getRange();
             int numParagraphs = range.numParagraphs();
 
+            StyleSheet styleSheet = document.getStyleSheet();
+
             for (int i = 0; i < numParagraphs; i++) {
                 Paragraph para = range.getParagraph(i);
                 ParagraphInfo pInfo = new ParagraphInfo();
                 pInfo.setText(para.text());
+
+                // 标题级别检测 (通过样式名)
+                int styleIndex = para.getStyleIndex();
+                if (styleSheet != null) {
+                    org.apache.poi.hwpf.model.StyleDescription styleDesc = styleSheet.getStyleDescription(styleIndex);
+                    if (styleDesc != null) {
+                        String styleName = styleDesc.getName();
+                        if (styleName != null) {
+                            String lower = styleName.toLowerCase(Locale.ENGLISH).trim();
+                            if (lower.startsWith("heading")) {
+                                String num = lower.replaceAll("[^\\d]", "");
+                                if (!num.isEmpty()) {
+                                    try {
+                                        int level = Integer.parseInt(num);
+                                        if (level >= 1 && level <= 6) pInfo.setHeadingLevel(level);
+                                    } catch (NumberFormatException ignored) {}
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // 对齐方式
                 pInfo.setAlignment(mapAlignment(para.getJustification()));

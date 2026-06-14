@@ -12,6 +12,7 @@ public class ParagraphInfo {
     private double spacingBefore;
     private double spacingAfter;
     private int firstLineIndent;
+    private int headingLevel; // 0=正文, 1~6=标题级别, -1=未识别
 
     public enum Alignment {
         LEFT, CENTER, RIGHT, BOTH, NONE
@@ -29,6 +30,7 @@ public class ParagraphInfo {
         this.spacingBefore = 0.0;
         this.spacingAfter = 0.0;
         this.firstLineIndent = 0;
+        this.headingLevel = -1;
     }
 
     public ParagraphInfo(String text) {
@@ -58,6 +60,10 @@ public class ParagraphInfo {
     public void setSpacingAfter(double spacingAfter) { this.spacingAfter = spacingAfter; }
     public int getFirstLineIndent() { return firstLineIndent; }
     public void setFirstLineIndent(int firstLineIndent) { this.firstLineIndent = firstLineIndent; }
+
+    public int getHeadingLevel() { return headingLevel; }
+    public void setHeadingLevel(int headingLevel) { this.headingLevel = headingLevel; }
+    public boolean isHeading() { return headingLevel >= 1 && headingLevel <= 6; }
 
     public boolean isEmpty() {
         return text == null || text.trim().isEmpty();

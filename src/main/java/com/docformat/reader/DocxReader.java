@@ -24,6 +24,18 @@ public class DocxReader implements DocumentReader {
                 ParagraphInfo pInfo = new ParagraphInfo();
                 pInfo.setText(para.getText());
 
+                // 标题级别
+                String styleId = para.getStyleID();
+                if (styleId != null) {
+                    if (styleId.matches("(?i)Heading\\s*\\d+")) {
+                        String num = styleId.replaceAll("(?i)[^\\d]", "");
+                        try {
+                            int level = Integer.parseInt(num);
+                            if (level >= 1 && level <= 6) pInfo.setHeadingLevel(level);
+                        } catch (NumberFormatException ignored) {}
+                    }
+                }
+
                 // 对齐方式
                 if (para.getAlignment() != null) {
                     pInfo.setAlignment(mapAlignment(para.getAlignment()));

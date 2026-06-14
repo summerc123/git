@@ -1,56 +1,67 @@
 package com.docformat.formatter;
 
+import com.docformat.config.FormatProfile;
+import com.docformat.config.FormatProfile.HeadingFormat;
 import com.docformat.model.DocumentInfo;
 import com.docformat.model.ParagraphInfo;
 import com.docformat.model.ParagraphInfo.Alignment;
 
 public class DocumentFormatter {
 
-    private static final String DEFAULT_FONT = "SimSun";
-    private static final double DEFAULT_FONT_SIZE = 12.0;
-    private static final double LINE_SPACING = 1.5;
-    private static final double PARAGRAPH_SPACING = 6.0; // ~0.5 行 (12pt * 0.5 = 6pt)
-    private static final int FIRST_LINE_INDENT = 480; // 2个字符缩进 (约 480 twips = 24pt)
-
     public DocumentInfo format(DocumentInfo docInfo) {
-        boolean firstNonEmpty = true;
+        return format(docInfo, new FormatProfile());
+    }
 
+    public DocumentInfo format(DocumentInfo docInfo, FormatProfile profile) {
         for (ParagraphInfo p : docInfo.getParagraphs()) {
             if (p.isEmpty()) continue;
 
-            String text = p.getText().trim();
-
-            // 判断是否为标题：长度 <= 30 且 不包含句末标点
-            boolean isTitle = text.length() <= 30
-                    && !text.endsWith("。")
-                    && !text.endsWith("；")
-                    && !text.endsWith("，");
-
-            // 设置字体
-            p.setFontName(DEFAULT_FONT);
-            p.setFontSize(DEFAULT_FONT_SIZE);
-
-            // 对齐：标题居中，正文两端对齐
-            p.setAlignment(isTitle ? Alignment.CENTER : Alignment.BOTH);
-
-            // 行距 1.5 倍
-            p.setLineSpacing(LINE_SPACING);
-
-            // 段落间距
-            p.setSpacingBefore(PARAGRAPH_SPACING);
-            p.setSpacingAfter(PARAGRAPH_SPACING);
-
-            // 正文首行缩进 2 字符（非标题）
-            if (!isTitle) {
-                p.setFirstLineIndent(FIRST_LINE_INDENT);
+            if (p.isHeading()) {
+                applyHeadingFormat(p, profile.getHeadingFormat(p.getHeadingLevel()));
+            } else if (p.getHeadingLevel() == -1) {
+                String text = p.getText().trim();
+                boolean looksLikeTitle = text.length() <= 30
+                        && !text.endsWith("。")
+                        && !text.endsWith("；")
+                        && !text.endsWith("，");
+                if (looksLikeTitle) {
+                    HeadingFormat hf = profile.getHeadingFormat(1);
+                    HeadingFormat adapted = new HeadingFormat(
+                            hf.getFontName(), hf.getFontSize(), hf.isBold(),
+                            Alignment.CENTER, hf.getLineSpacing(),
+                            hf.getSpacingBefore(), hf.getSpacingAfter()
+                    );
+                    applyHeadingFormat(p, adapted);
+                } else {
+                    applyBodyFormat(p, profile);
+                }
             } else {
-                p.setFirstLineIndent(0);
+                applyBodyFormat(p, profile);
             }
-
-            firstNonEmpty = false;
         }
 
-        System.out.println("格式排版完成：字体=宋体 12pt，正文两端对齐/标题居中，1.5倍行距，首行缩进2字符");
+        System.out.println("格式排版完成（使用自定义配置）");
         return docInfo;
+    }
+
+    private void applyBodyFormat(ParagraphInfo p, FormatProfile profile) {
+        p.setFontName(profile.getBodyFont());
+        p.setFontSize(profile.getBodyFontSize());
+        p.setAlignment(Alignment.BOTH);
+        p.setLineSpacing(profile.getBodyLineSpacing());
+        p.setSpacingBefore(profile.getBodySpacingBefore());
+        p.setSpacingAfter(profile.getBodySpacingAfter());
+        p.setFirstLineIndent(profile.getBodyFirstLineIndent());
+    }
+
+    private void applyHeadingFormat(ParagraphInfo p, HeadingFormat hf) {
+        p.setFontName(hf.getFontName());
+        p.setFontSize(hf.getFontSize());
+        p.setBold(hf.isBold());
+        p.setAlignment(hf.getAlignment());
+        p.setLineSpacing(hf.getLineSpacing());
+        p.setSpacingBefore(hf.getSpacingBefore());
+        p.setSpacingAfter(hf.getSpacingAfter());
+        p.setFirstLineIndent(0);
     }
 }

@@ -1,8 +1,12 @@
 package com.docformat;
 
 import com.docformat.cleaner.DocumentCleaner;
+import com.docformat.config.FormatProfile;
+import com.docformat.config.FormatProfile.HeadingFormat;
+import com.docformat.config.FormatProfileManager;
 import com.docformat.formatter.DocumentFormatter;
 import com.docformat.model.DocumentInfo;
+import com.docformat.model.ParagraphInfo.Alignment;
 import com.docformat.reader.ReaderFactory;
 import com.docformat.writer.WriterFactory;
 
@@ -18,6 +22,12 @@ public class DocFormatApp {
     private static DocumentInfo currentDoc = null;
     private static String currentFilePath = null;
     private static final Scanner scanner = new Scanner(System.in, getConsoleCharset());
+    private static FormatProfile profile;
+
+    private static Path getProfileDir() {
+        String jarDir = System.getProperty("user.dir");
+        return Path.of(jarDir);
+    }
 
     private static String sanitizePath(String path) {
         if (path == null) return null;
@@ -41,6 +51,7 @@ public class DocFormatApp {
     }
 
     public static void main(String[] args) {
+        profile = FormatProfileManager.load(getProfileDir());
         if (args.length > 0) {
             runCliMode(args);
         } else {
@@ -62,7 +73,7 @@ public class DocFormatApp {
             currentFilePath = inputPath;
 
             new DocumentCleaner().clean(currentDoc);
-            new DocumentFormatter().format(currentDoc);
+            new DocumentFormatter().format(currentDoc, profile);
 
             if (outputPath == null) {
                 String baseName = currentDoc.getFileName();
@@ -91,18 +102,21 @@ public class DocFormatApp {
                 case "4" -> processAll();
                 case "5" -> saveDocument();
                 case "6" -> showInfo();
-                case "7" -> {
+                case "7" -> showStats();
+                case "8" -> customizeProfile();
+                case "0" -> {
+                    FormatProfileManager.save(getProfileDir(), profile);
                     System.out.println("感谢使用，再见！");
                     return;
                 }
-                default -> System.out.println("无效选项，请重新输入 (1-7)");
+                default -> System.out.println("无效选项，请重新输入 (0-8)");
             }
         }
     }
 
     private static void printBanner() {
         System.out.println("========================================");
-        System.out.println("     文档自动排版工具 v1.0");
+        System.out.println("     文档自动排版工具 v2.0");
         System.out.println("     支持格式: .doc / .docx");
         System.out.println("========================================");
     }
@@ -116,8 +130,10 @@ public class DocFormatApp {
         System.out.println("4. 一步完成：清理 + 排版");
         System.out.println("5. 保存到新文件");
         System.out.println("6. 显示文档信息");
-        System.out.println("7. 退出");
-        System.out.print("请选择 (1-7): ");
+        System.out.println("7. 字数统计");
+        System.out.println("8. 自定义排版参数");
+        System.out.println("0. 退出");
+        System.out.print("请选择 (0-8): ");
     }
 
     private static void loadDocument() {
@@ -157,7 +173,7 @@ public class DocFormatApp {
             System.out.println("请先打开文档 (选项 1)");
             return;
         }
-        new DocumentFormatter().format(currentDoc);
+        new DocumentFormatter().format(currentDoc, profile);
         currentDoc.printSummary();
     }
 
@@ -168,10 +184,9 @@ public class DocFormatApp {
         }
         System.out.println("执行清理+排版...");
         new DocumentCleaner().clean(currentDoc);
-        new DocumentFormatter().format(currentDoc);
+        new DocumentFormatter().format(currentDoc, profile);
         currentDoc.printSummary();
 
-        // 自动保存
         String outPath = generateOutputPath();
         WriterFactory.write(currentDoc, outPath);
     }
@@ -196,6 +211,151 @@ public class DocFormatApp {
             return;
         }
         currentDoc.printSummary();
+    }
+
+    private static void showStats() {
+        if (currentDoc == null) {
+            System.out.println("请先打开文档 (选项 1)");
+            return;
+        }
+        currentDoc.printStats();
+    }
+
+    private static void customizeProfile() {
+        while (true) {
+            System.out.println();
+            System.out.println("===== 自定义排版参数 =====");
+            System.out.println("1. 正文格式");
+            System.out.println("2. 标题格式 (H1-H6)");
+            System.out.println("3. 预览当前配置");
+            System.out.println("4. 恢复默认");
+            System.out.println("0. 返回主菜单");
+            System.out.print("请选择 (0-4): ");
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "1" -> customizeBody();
+                case "2" -> customizeHeading();
+                case "3" -> profile.print();
+                case "4" -> {
+                    profile = new FormatProfile();
+                    System.out.println("已恢复默认排版参数");
+                }
+                case "0" -> { return; }
+                default -> System.out.println("无效选项");
+            }
+        }
+    }
+
+    private static void customizeBody() {
+        System.out.println("--- 正文格式设置 ---");
+        System.out.println("直接回车保持原值不变");
+
+        System.out.print("字体 (当前: " + profile.getBodyFont() + "): ");
+        String input = scanner.nextLine().trim();
+        if (!input.isEmpty()) profile.setBodyFont(input);
+
+        System.out.print("字号 (当前: " + profile.getBodyFontSize() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { profile.setBodyFontSize(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值，保持原值"); }
+        }
+
+        System.out.print("行距倍数 (当前: " + profile.getBodyLineSpacing() + "): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { profile.setBodyLineSpacing(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值，保持原值"); }
+        }
+
+        System.out.print("首行缩进字符数 (当前: " + (profile.getBodyFirstLineIndent() / 240) + "): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { profile.setBodyFirstLineIndent(Integer.parseInt(input) * 240); }
+            catch (NumberFormatException e) { System.out.println("无效数值，保持原值"); }
+        }
+
+        System.out.print("段前间距 (当前: " + profile.getBodySpacingBefore() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { profile.setBodySpacingBefore(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值，保持原值"); }
+        }
+
+        System.out.print("段后间距 (当前: " + profile.getBodySpacingAfter() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { profile.setBodySpacingAfter(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值，保持原值"); }
+        }
+
+        System.out.println("正文格式已更新");
+    }
+
+    private static void customizeHeading() {
+        System.out.print("请选择标题级别 (1-6): ");
+        String input = scanner.nextLine().trim();
+        int level;
+        try {
+            level = Integer.parseInt(input);
+            if (level < 1 || level > 6) {
+                System.out.println("无效级别");
+                return;
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("无效输入");
+            return;
+        }
+
+        HeadingFormat hf = profile.getHeadingFormat(level);
+        String[] levelNames = {"一", "二", "三", "四", "五", "六"};
+        System.out.println("--- H" + level + "(" + levelNames[level-1] + "级) 标题格式 ---");
+
+        System.out.print("字体 (当前: " + hf.getFontName() + "): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) hf.setFontName(input);
+
+        System.out.print("字号 (当前: " + (int)hf.getFontSize() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { hf.setFontSize(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值"); }
+        }
+
+        System.out.print("加粗 (true/false, 当前: " + hf.isBold() + "): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) hf.setBold(Boolean.parseBoolean(input));
+
+        System.out.print("对齐 (LEFT/CENTER/RIGHT/BOTH, 当前: " + hf.getAlignment() + "): ");
+        input = scanner.nextLine().trim().toUpperCase(Locale.ENGLISH);
+        if (!input.isEmpty()) {
+            try { hf.setAlignment(Alignment.valueOf(input)); }
+            catch (IllegalArgumentException e) { System.out.println("无效对齐方式"); }
+        }
+
+        System.out.print("行距倍数 (当前: " + hf.getLineSpacing() + "): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { hf.setLineSpacing(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值"); }
+        }
+
+        System.out.print("段前间距 (当前: " + hf.getSpacingBefore() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { hf.setSpacingBefore(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值"); }
+        }
+
+        System.out.print("段后间距 (当前: " + hf.getSpacingAfter() + "pt): ");
+        input = scanner.nextLine().trim();
+        if (!input.isEmpty()) {
+            try { hf.setSpacingAfter(Double.parseDouble(input)); }
+            catch (NumberFormatException e) { System.out.println("无效数值"); }
+        }
+
+        System.out.println("H" + level + " 标题格式已更新");
     }
 
     private static String generateOutputPath() {

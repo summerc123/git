@@ -1,5 +1,6 @@
 package com.docformat.model;
 
+import com.docformat.stats.DocumentStats;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +30,10 @@ public class DocumentInfo {
     public void setFilePath(String filePath) { this.filePath = filePath; }
 
     public int paragraphCount() { return paragraphs.size(); }
+
+    public void printStats() {
+        new DocumentStats(this).print();
+    }
 
     public void printSummary() {
         System.out.println("文件名: " + fileName);
