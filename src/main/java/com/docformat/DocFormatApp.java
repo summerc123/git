@@ -92,48 +92,89 @@ public class DocFormatApp {
     private static void runInteractiveMode() {
         printBanner();
         while (true) {
+            System.out.println();
             printMenu();
             String choice = scanner.nextLine().trim();
 
             switch (choice) {
                 case "1" -> loadDocument();
-                case "2" -> cleanDocument();
-                case "3" -> formatDocument();
-                case "4" -> processAll();
-                case "5" -> saveDocument();
-                case "6" -> showInfo();
-                case "7" -> showStats();
-                case "8" -> customizeProfile();
-                case "0" -> {
+                case "2" -> formatSubMenu();
+                case "3" -> advancedSubMenu();
+                case "4" -> saveDocument();
+                case "5" -> {
                     FormatProfileManager.save(getProfileDir(), profile);
                     System.out.println("感谢使用，再见！");
                     return;
                 }
-                default -> System.out.println("无效选项，请重新输入 (0-8)");
+                default -> System.out.println("无效选项，请重新输入 (1-5)");
             }
         }
     }
 
     private static void printBanner() {
-        System.out.println("========================================");
-        System.out.println("     文档自动排版工具 v2.0");
-        System.out.println("     支持格式: .doc / .docx");
-        System.out.println("========================================");
+        System.out.println("=================================");
+        System.out.println("欢迎使用文档自动排版工具");
+        System.out.println("=================================");
     }
 
     private static void printMenu() {
-        System.out.println();
-        System.out.println("---------- 主菜单 ----------");
-        System.out.println("1. 打开文档");
-        System.out.println("2. 清理多余空格/空行");
-        System.out.println("3. 应用排版格式");
-        System.out.println("4. 一步完成：清理 + 排版");
-        System.out.println("5. 保存到新文件");
-        System.out.println("6. 显示文档信息");
-        System.out.println("7. 字数统计");
-        System.out.println("8. 自定义排版参数");
-        System.out.println("0. 退出");
-        System.out.print("请选择 (0-8): ");
+        System.out.println("请选择操作：");
+        System.out.println("1.\t读取文档文件");
+        System.out.println("2.\t基础格式排版（默认格式、冗余清理）");
+        System.out.println("3.\t进阶自定义操作");
+        System.out.println("4.\t保存排版后文档");
+        System.out.println("5.\t退出系统");
+        System.out.print("请输入数字 (1-5): ");
+    }
+
+    private static void formatSubMenu() {
+        if (currentDoc == null) {
+            System.out.println("请先读取文档文件 (主菜单 1)");
+            return;
+        }
+        while (true) {
+            System.out.println();
+            System.out.println("--- 基础格式排版 ---");
+            System.out.println("1.\t清理多余空格/空行");
+            System.out.println("2.\t应用默认排版格式");
+            System.out.println("3.\t一步完成：清理 + 排版");
+            System.out.println("0.\t返回上级");
+            System.out.print("请输入数字 (0-3): ");
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "1" -> cleanDocument();
+                case "2" -> formatDocument();
+                case "3" -> processAll();
+                case "0" -> { return; }
+                default -> System.out.println("无效选项");
+            }
+        }
+    }
+
+    private static void advancedSubMenu() {
+        if (currentDoc == null) {
+            System.out.println("请先读取文档文件 (主菜单 1)");
+            return;
+        }
+        while (true) {
+            System.out.println();
+            System.out.println("--- 进阶自定义操作 ---");
+            System.out.println("1.\t自定义排版参数");
+            System.out.println("2.\t字数统计");
+            System.out.println("3.\t显示文档信息");
+            System.out.println("0.\t返回上级");
+            System.out.print("请输入数字 (0-3): ");
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "1" -> customizeProfile();
+                case "2" -> showStats();
+                case "3" -> showInfo();
+                case "0" -> { return; }
+                default -> System.out.println("无效选项");
+            }
+        }
     }
 
     private static void loadDocument() {
@@ -224,13 +265,13 @@ public class DocFormatApp {
     private static void customizeProfile() {
         while (true) {
             System.out.println();
-            System.out.println("===== 自定义排版参数 =====");
-            System.out.println("1. 正文格式");
-            System.out.println("2. 标题格式 (H1-H6)");
-            System.out.println("3. 预览当前配置");
-            System.out.println("4. 恢复默认");
-            System.out.println("0. 返回主菜单");
-            System.out.print("请选择 (0-4): ");
+            System.out.println("--- 自定义排版参数 ---");
+            System.out.println("1.\t正文格式");
+            System.out.println("2.\t标题格式 (H1-H6)");
+            System.out.println("3.\t预览当前配置");
+            System.out.println("4.\t恢复默认");
+            System.out.println("0.\t返回上级");
+            System.out.print("请输入数字 (0-4): ");
             String choice = scanner.nextLine().trim();
 
             switch (choice) {
