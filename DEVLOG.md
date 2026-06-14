@@ -44,6 +44,23 @@
 | **修复方案** | 新增 `sanitizePath()` 方法递归去除首尾引号和空白 |
 | **实现结果** | 修复完成，打包验证通过 |
 
+### 需求 5：自定义扩展功能（字数统计 + 自定义格式）
+
+| 项目 | 内容 |
+|------|------|
+| **用户需求** | 添加文档字数统计、自定义各级标题格式（H1~H6）、自定义正文格式参数 |
+| **AI 方案** | 新增 `config/` 和 `stats/` 两个包：`FormatProfile` 作为可序列化的排版配置模型、`DocumentStats` 作为统计模块；`ParagraphInfo` 增加 `headingLevel` 字段以支持标题级别；`DocumentFormatter` 改为接受 `FormatProfile` 参数 |
+| **持久化策略** | 排版配置以 Properties 格式保存到 JAR 同目录的 `format.profile` 文件，启动时自动加载 |
+| **实现结果** | 编译通过，15 个源文件，~800 行代码 |
+
+### 需求 6：菜单样式更新
+
+| 项目 | 内容 |
+|------|------|
+| **用户需求** | 将原有单级菜单改为两级菜单结构，主菜单更简洁 |
+| **AI 方案** | 主菜单 5 项（读取文档、基础排版、进阶操作、保存、退出）；"基础格式排版"子菜单含清理/排版/一步完成；"进阶自定义操作"子菜单含自定义参数/统计/文档信息 |
+| **实现结果** | 编译通过，菜单结构清晰可用 |
+
 ---
 
 ## 二、AI 工具应用思路
@@ -97,6 +114,19 @@
 - 用户粘贴路径带引号 → AI 新增 `sanitizePath()` 方法
 - `toLowerCase()` 的 locale 敏感问题 → 统一添加 `Locale.ENGLISH`
 
+### 2.5 配置驱动的架构扩展
+
+**思路**：将硬编码排版参数抽象为可序列化的配置模型，使功能扩展不影响已有模块边界。
+
+**实践**：
+1. 创建 `FormatProfile` POJO，将正文参数 + 6 级标题格式统一为可序列化的属性集合
+2. 创建 `FormatProfileManager` 负责 `format.profile` 文件的加载/保存
+3. `DocumentFormatter` 保留无参方法（兼容旧调用），新增 `format(doc, profile)` 重载
+4. 读取器（DocxReader/DocReader）通过 Word 样式名自动识别`Heading1`~`Heading6`，写入 `headingLevel` 字段
+5. 字数统计作为独立模块 `DocumentStats`，与排版逻辑解耦
+
+**效果**：新增功能只需调整配置属性或新增独立模块，核心流水线（read→clean→format→write）无需改动。
+
 ---
 
 ## 三、AI 工具选择原因
@@ -140,19 +170,24 @@ E:\DocumentManager\
 ├── pom.xml                                   # Maven 配置
 ├── DEVLOG.md                                 # 本开发日志
 ├── src/main/java/com/docformat/
-│   ├── DocFormatApp.java                     # CLI 入口
+│   ├── DocFormatApp.java                     # CLI 入口（两级菜单）
 │   ├── model/
-│   │   ├── ParagraphInfo.java                # 段落模型
+│   │   ├── ParagraphInfo.java                # 段落模型（含 headingLevel）
 │   │   └── DocumentInfo.java                 # 文档模型
 │   ├── reader/
 │   │   ├── DocumentReader.java               # 读取接口
-│   │   ├── DocxReader.java                   # .docx 读取
-│   │   ├── DocReader.java                    # .doc 读取
+│   │   ├── DocxReader.java                   # .docx 读取（识别标题级别）
+│   │   ├── DocReader.java                    # .doc 读取（识别标题级别）
 │   │   └── ReaderFactory.java                # 读取工厂
 │   ├── cleaner/
 │   │   └── DocumentCleaner.java              # 清理模块
 │   ├── formatter/
-│   │   └── DocumentFormatter.java            # 排版模块
+│   │   └── DocumentFormatter.java            # 排版模块（配置驱动）
+│   ├── config/
+│   │   ├── FormatProfile.java                # 排版配置模型 + 序列化
+│   │   └── FormatProfileManager.java         # 配置文件读写
+│   ├── stats/
+│   │   └── DocumentStats.java                # 字数统计模块
 │   └── writer/
 │       ├── DocumentWriter.java               # 写入接口
 │       ├── DocxWriter.java                   # .docx 写入
@@ -172,8 +207,12 @@ E:\DocumentManager\
 | 自动清理多余空行（去首尾、合并连续空行） | ✓ |
 | 预设中文排版（宋体 12pt、1.5 倍行距、首行缩进 2 字符） | ✓ |
 | 标题自动居中 / 正文两端对齐 | ✓ |
+| H1~H6 标题格式自定义 | ✓ |
+| 正文参数自定义（字体/字号/行距/缩进/段间距） | ✓ |
+| 排版配置持久化 (format.profile) | ✓ |
 | 段前段后间距 | ✓ |
-| 交互式 CLI 菜单 | ✓ |
+| 字数统计（总字符/中文/英文单词/段落） | ✓ |
+| 两级菜单结构 | ✓ |
 | 命令行一键处理模式 | ✓ |
 | .doc 自动转为 .docx 保存 | ✓ |
 | 中文路径支持 | ✓ |
@@ -185,8 +224,8 @@ E:\DocumentManager\
 |------|-----|
 | JDK 版本 | 25 |
 | Apache POI 版本 | 5.4.0 |
-| 总源文件数 | 12 |
-| 总代码行数 | ~600 行 |
+| 总源文件数 | 15 |
+| 总代码行数 | ~800 行 |
 | 编译状态 | BUILD SUCCESS |
 | JAR 文件大小 (with-deps) | ~21 MB |
 
@@ -204,11 +243,12 @@ E:\DocumentManager\
 ### 5.2 改进空间
 
 - 添加单元测试覆盖核心逻辑
-- 支持更多排版预设方案（如论文格式、公文格式）
-- 添加日志框架（SLF4J）替代 System.out
 - 支持批量处理多个文档
+- 添加更多排版预设方案（论文格式、公文格式等）
+- 添加日志框架（SLF4J）替代 System.out
 
 ---
 
 *日志生成日期：2026-05-24*
+*最后更新：2026-06-14*
 *AI 工具：opencode (deepseek-v4-flash)*
